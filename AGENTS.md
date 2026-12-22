@@ -1,60 +1,60 @@
 # AGENTS.md
 
-Essential guidance for agentic coding agents working in this Chrome/Firefox extension repository.
+Header Editor Pro - Free is a Chrome and Firefox extension (Manifest V3) that edits HTTP headers, redirects and cookies per profile. Vanilla JavaScript, bundled with Rspack. One `src/manifest.json` serves both browsers. This repository is public: internal notes go in `plans/` (gitignored), never in `docs/`.
 
-## Build Commands
+## Commands
 
-- `npm run dev` - Development build with watch mode
-- `npm run build` - Production build to `dist/`
-- `npm run package` - Create extension ZIP packages
-- `npm run clean` - Remove build artifacts
-- `npm run build:site` - Render the GitHub Pages site (7 languages) from `site/`
-- `npm test` - Vitest unit tests (jsdom). Also: `npm run test:watch`, `npm run test:coverage`. Tests live in `src/**/__tests__/` and `site/__tests__/`.
+- `npm run code-quality`: lint + format check + tests, the same gate CI runs.
+- `npm run build`: build into `dist/`; load that folder in `chrome://extensions`.
+- `npm run playground -- --check`: end-to-end check in Chrome for Testing. Unit tests mock `chrome.*`, so this is the only check that runs the real rule engine. It must pass before opening a PR.
+- `npm run build:site`: regenerate the website.
+- `npm run store:screenshots`: regenerate the store and landing images.
 
-## Code Style & Standards
+Every user-visible feature gets a section in `scripts/playground/page.html`, seed data in `run.mjs` and a step in `runChecks`.
 
-- **Language**: Vanilla JavaScript (ES2020 target), no TypeScript
-- **Classes**: Use ES6 classes with constructor initialization
-- **Async/Await**: Prefer async/await over Promises, wrap in try/catch
-- **Chrome APIs**: Use `chrome.*` APIs (auto-polyfilled for Firefox)
-- **Storage**: Use `chrome.storage.local` for persistence
-- **Naming**: camelCase for variables/methods, PascalCase for classes
-- **Console logging**: `console.error`/`console.log` are allowed and used
-  deliberately for on-device debugging (eslint `no-console` is off). Do NOT
-  strip existing logging; it was added intentionally (see commits afc5604,
-  c25f150).
-- **File Size**: Prefer small, focused modules. There is no hard line limit;
-  the largest files (popup.js ~1050 lines) are already decomposed into
-  managers — extend the managers rather than growing popup.js.
-- **User-facing text is NEVER hardcoded.** Every string the user reads comes
-  from the catalogs. In JS use `t('key')` from `src/popup/i18n.js`; in HTML use
-  `data-i18n="key"` (or `data-i18n-title` / `-placeholder` / `-value`). Errors
-  that reach the UI are `throw new LocalizedError('errKey', ...)`, rendered via
-  `describeError()`. A new key must be added to **all 7** files under
-  `src/_locales/` — `src/__tests__/locales.test.js` fails otherwise. Full rules
-  in `docs/i18n.md`.
-- **Not translated**: the `'default'` profile key (storage key and sentinel),
-  HTTP header names, Chrome tab-group colour enums, storage keys, and
-  `console.*` messages.
-- **Error Handling**: Always wrap async operations in try/catch blocks
-- **CSS**: No frameworks (no Tailwind), vanilla CSS with class-based styling
+## Where things are
 
-## Architecture
+- `src/popup/popup.js` is the UI and `src/background/background.js` the service worker. `popup.js` is already split into managers: extend those instead of growing it.
+- `src/background/rule-compiler.js` turns state into declarativeNetRequest rules. Keep it pure, with no `chrome.*`.
+- `src/popup/requestly-import.js` is the pure parser for Requestly exports; `import-export.js` wires it in.
 
-- Entry points: `src/popup/popup.js` (UI) and `src/background/background.js` (service worker)
-- Translations: `src/popup/i18n.js` + `src/_locales/<locale>/messages.json` (7 locales).
-  Rspack copies `_locales` into `dist/`; without it Chrome rejects the extension
-  outright, because the manifest declares `default_locale`.
-- Build system: Rspack with SWC loader, CSS extraction
-- Cross-browser: Single manifest.json works for Chrome + Firefox
-- Website: `site/templates/` + `site/locales/` → `scripts/build-site.js`. The HTML
-  at the repo root and the `es/ ja/ ko/ ru/ zh-CN/ zh-TW/` directories are
-  **generated and committed** — never hand-edit them. Separate catalogs from the
-  extension's, and hyphenated locale codes. See `docs/i18n.md`.
+## Generated files
+
+`index.html`, `privacy.html`, `404.html`, `sitemap.xml`, `README.md` and the `es/ ja/ ko/ ru/ zh-CN/ zh-TW/` folders are generated from `site/` and committed so GitHub Pages can serve them. Edit `site/templates/` and `site/locales/`, run `npm run build:site`, and commit the result.
+
+## Text and languages
+
+Every string the user reads comes from the catalogs. In JS use `t('key')` from `src/popup/i18n.js`; in HTML use `data-i18n`, `data-i18n-title`, `data-i18n-placeholder` or `data-i18n-value`. Errors that reach the UI are `throw new LocalizedError('errKey', ...)`.
+
+- A new key goes in all 7 files under `src/_locales/`; the tests fail otherwise. `appName` and `appDesc` also have store length limits.
+- The extension uses `zh_CN` and the site uses `zh-CN`, with separate catalogs.
+- Not translated: the `'default'` profile key, HTTP header names, tab-group colours, storage keys and `console.*` messages.
+
+Full rules: `docs/i18n.md`.
+
+## Behaviour to preserve
+
+- Rules are swapped in one atomic update. Removing and adding in two calls lets traffic through with no rules.
+- Redirects cover subresources only, not pages or frames. Users write `$1` and the compiler emits `\1`.
+- A redirect's optional CORS headers have the lowest priority, so headers the user sets always win.
+- Managed cookies are appended to the `Cookie` header and never written to the browser's cookie jar, so pausing or switching profile removes them.
+- Profiles scoped to a tab group run together with the selected profile. Firefox ignores tab groups.
+- Notes never affect rules.
+- The theme is in `localStorage`, not `chrome.storage`, so it applies before the first paint. `popupPinned` has its own storage key so that writing it doesn't wake the background.
+- `migrateLegacyFlags()` reads data saved by versions up to 2.6.2. Keep it.
+
+## Code style
+
+- ES2020 classes, no TypeScript, no CSS frameworks.
+- Keep the existing `console.*` calls: they are there for debugging on the device.
+- Stores accept minified code but not obfuscated code.
 
 ## Releasing
 
-`./scripts/release.sh` bumps the version in `src/manifest.json`, `package.json`
-and the `getManifest` mock in `src/__tests__/setup.js`, then runs
-`npm install --package-lock-only` so the lock follows. Those four must agree —
-CI runs `npm ci`, which is strict about the lock.
+`./scripts/release.sh` bumps the version in `src/manifest.json`, `package.json` and the mock in `src/__tests__/setup.js`, and updates the lockfile. All four must agree, because CI runs `npm ci`.
+
+The privacy policy URL is set in each store's dashboard, not in the manifest, and is always the English page.
+
+## Docs
+
+`docs/GOTCHAS.md` (read it before touching rules, i18n or the build), `docs/development.md`, `docs/usage.md`.
