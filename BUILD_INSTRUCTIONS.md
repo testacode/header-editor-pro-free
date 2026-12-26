@@ -2,7 +2,7 @@
 
 ## Requirements
 
-- Node.js >= 22 (enforced via `engines` + `engine-strict`)
+- Node.js >= 22.22.2 (enforced via `engines` + `engine-strict`)
 - npm (bundled with Node 22)
 
 ## Build steps
