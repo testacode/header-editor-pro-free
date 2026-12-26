@@ -139,7 +139,7 @@ npm run test:watch    # watch mode
 npm run test:coverage # coverage report
 ```
 
-Coverage thresholds are enforced in `vitest.config.js`; a regression breaks CI.
+Coverage thresholds are enforced in `vitest.config.mjs`; a regression breaks CI.
 
 Unit tests mock `chrome.*`, so they never exercise the real rule engine. Before
 opening a PR, also run `npm run playground -- --check` (see [Playground](#playground)):
