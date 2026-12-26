@@ -141,3 +141,9 @@ Verificado en Chrome for Testing (2026-11-05): con un `fetch` desde `localhost:8
 ## `append` sobre `Cookie`: las del sitio van primero
 
 Verificado en Chrome for Testing 157 (2026-11-05): DNR `append` sobre el request header `cookie` agrega nuestro `name=value` **después** de las cookies del sitio, separado con `; `. Con el mismo nombre se mandan las dos (`playground=from-site; playground=from-extension`) y la mayoría de los servidores lee la primera, o sea la del sitio. Por DNR no hay forma de reemplazar una sola cookie: `set` pisaría el header entero y con él la sesión. Por eso el popup avisa con ⚠ y ofrece borrar la del sitio (`chrome.cookies.remove`). El playground lo demuestra en la sección 4.
+
+## Upgrade de dependencias (2026-12-25)
+
+- **jsdom 31 exige Node `^22.22.2 || ^24.15.0 || >=26`** y el repo usa `engine-strict`: `engines` quedó en `>=22.22.2`. Con un Node 22 más viejo, `npm ci` falla; el CI usa `22.x` y toma el último.
+- **Vitest 5 cuenta menos statements** que la 4 (1801 contra 2710): statements y lines del coverage bajaron de ~94.7 a ~92 sin cambio de código; branches y functions quedaron iguales.
+- **`vitest.config.mjs`**: con `vitest.config.js` en un paquete CommonJS, Vite 8 avisa por ESM al correr los tests.
